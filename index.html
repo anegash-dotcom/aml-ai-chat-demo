@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
 
 <title>AML AI Customer Support — Sandbox</title>
 
@@ -194,6 +195,7 @@ input {
     <main id="messages"></main>
 
     <div class="actions">
+
         <button
             id="human-button"
             class="human-button"
@@ -209,9 +211,11 @@ input {
             disabled>
             End Chat
         </button>
+
     </div>
 
     <footer>
+
         <input
             id="message-input"
             placeholder="Type your message..."
@@ -226,6 +230,7 @@ input {
             disabled>
             Send
         </button>
+
     </footer>
 
 </div>
@@ -233,18 +238,26 @@ input {
 <script>
 
 // ==========================================
-// CONFIGURATION
+// 1. CONFIGURATION
 // ==========================================
+
+// Existing Python FastAPI backend.
+// Available on the same computer as this browser.
 
 const API_BASE = "http://127.0.0.1:8000";
 
 const DEMO_CLIENT_ID = "123456";
 const DEMO_BRAND = "AML";
 
-// Maximum length for our sandbox
-// Salesforce AISummary pre-chat parameter.
+// Our Salesforce hidden pre-chat parameter
+// is limited to 255 characters.
 
 const MAX_SF_SUMMARY_LENGTH = 250;
+
+
+// ==========================================
+// 2. SESSION STATE
+// ==========================================
 
 let sessionId = crypto.randomUUID();
 
@@ -256,11 +269,17 @@ let chatClosed = false;
 let handoverCompleted = false;
 
 let lastIntent = "OTHER";
+let lastCategory = "Other";
 
-// Holds the completed handover context so
-// it can be retried if Salesforce launch fails.
+// Stores the prepared handover details so
+// a failed launch can be retried safely.
 
 let pendingHandover = null;
+
+
+// ==========================================
+// 3. PAGE ELEMENTS
+// ==========================================
 
 const messages =
     document.getElementById("messages");
@@ -282,7 +301,7 @@ const connectionStatus =
 
 
 // ==========================================
-// API COMMUNICATION
+// 4. PYTHON API COMMUNICATION
 // ==========================================
 
 async function callPython(path, payload) {
@@ -312,23 +331,31 @@ async function callPython(path, payload) {
 
 
 // ==========================================
-// CHAT DISPLAY
+// 5. CHAT DISPLAY
 // ==========================================
 
 function addMessage(text, type = "bot") {
 
-    const bubble = document.createElement("div");
+    const bubble =
+        document.createElement("div");
 
-    bubble.className = "bubble " + type;
+    bubble.className =
+        "bubble " + type;
+
     bubble.textContent = text;
 
     messages.appendChild(bubble);
 
-    messages.scrollTop = messages.scrollHeight;
+    messages.scrollTop =
+        messages.scrollHeight;
 
     return bubble;
 }
 
+
+// ==========================================
+// 6. BUTTON STATE MANAGEMENT
+// ==========================================
 
 function updateButtons() {
 
@@ -350,11 +377,27 @@ function updateButtons() {
         !salesforceReady ||
         busy ||
         handoverCompleted;
+
+    if (handoverCompleted) {
+
+        humanButton.textContent =
+            "Transferred to Human";
+
+    } else if (pendingHandover) {
+
+        humanButton.textContent =
+            "Retry Human Connection";
+
+    } else {
+
+        humanButton.textContent =
+            "Connect to Human";
+    }
 }
 
 
 // ==========================================
-// CHECK PYTHON CONNECTION
+// 7. CHECK PYTHON CONNECTION
 // ==========================================
 
 async function checkPythonConnection() {
@@ -369,12 +412,17 @@ async function checkPythonConnection() {
         );
 
         if (!response.ok) {
-            throw new Error("Python unavailable");
+
+            throw new Error(
+                "Python backend unavailable"
+            );
         }
 
-        const data = await response.json();
+        const data =
+            await response.json();
 
-        pythonReady = data.connected === true;
+        pythonReady =
+            data.connected === true;
 
         connectionStatus.textContent =
             pythonReady
@@ -389,7 +437,7 @@ async function checkPythonConnection() {
             "Python not connected. Start FastAPI locally.";
 
         console.error(
-            "[AML] Python connection error:",
+            "[AML] Python connection failed:",
             error
         );
     }
@@ -399,7 +447,7 @@ async function checkPythonConnection() {
 
 
 // ==========================================
-// SEND CUSTOMER MESSAGE
+// 8. SEND CUSTOMER MESSAGE
 // ==========================================
 
 async function sendMessage() {
@@ -416,6 +464,7 @@ async function sendMessage() {
     }
 
     busy = true;
+
     updateButtons();
 
     addMessage(message, "user");
@@ -426,6 +475,8 @@ async function sendMessage() {
         "Thinking...",
         "bot"
     );
+
+    let autoEscalate = false;
 
     try {
 
@@ -438,54 +489,108 @@ async function sendMessage() {
             }
         );
 
-        typing.textContent = data.reply;
+        typing.textContent =
+            data.reply;
 
-        lastIntent = data.intent || "OTHER";
+        lastIntent =
+            data.intent || "OTHER";
 
-        if (data.escalationRequired) {
+        // Keep the existing category when the
+        // customer simply requests a human.
 
-            addMessage(
-                "I can connect you to a human " +
-                "support agent. Please use the " +
-                "'Connect to Human' button.",
-                "bot"
-            );
+        if (
+            lastIntent !== "HUMAN_REQUEST"
+        ) {
 
-        } else if (lastIntent === "OTHER") {
-
-            addMessage(
-                "If you need assistance with " +
-                "this issue, you can choose " +
-                "'Connect to Human'.",
-                "bot"
-            );
+            lastCategory =
+                data.requestCategory || "Other";
         }
+
+        const decision =
+            data.escalationDecision || "NONE";
+
+        console.info(
+            "[AML] AI intent:",
+            lastIntent
+        );
+
+        console.info(
+            "[AML] Escalation decision:",
+            decision
+        );
+
+        console.info(
+            "[AML] Escalation reason:",
+            data.escalationReason || "None"
+        );
+
+        // REQUIRED:
+        // Start Salesforce handover automatically.
+
+        if (decision === "REQUIRED") {
+
+            autoEscalate = true;
+
+        }
+
+        // OFFER:
+        // The bot asks the customer whether
+        // they want a human agent.
+        //
+        // The customer can reply Yes, or click
+        // Connect to Human.
+
+        else if (decision === "OFFER") {
+
+            console.info(
+                "[AML] Human assistance offered"
+            );
+
+        }
+
+        // NONE:
+        // Continue normal AI conversation.
 
     } catch (error) {
 
         console.error(
-            "[AML] AI chat error:",
+            "[AML] Chat processing failed:",
             error
         );
 
         typing.textContent =
-            "I couldn't process your message. " +
+            "Sorry, I couldn't process your request. " +
             "Please try again.";
 
     } finally {
 
         busy = false;
+
         updateButtons();
 
-        if (!chatClosed) {
+        if (
+            !autoEscalate &&
+            !chatClosed
+        ) {
             input.focus();
         }
+    }
+
+    // Python requested a human handover.
+    // Reuse our existing Salesforce integration.
+
+    if (
+        autoEscalate &&
+        !chatClosed
+    ) {
+
+        await escalateToHuman();
     }
 }
 
 
 // ==========================================
-// END PYTHON SESSION
+// 9. CLOSE PYTHON SESSION
 // ==========================================
 
 async function closePythonSession() {
@@ -500,7 +605,7 @@ async function closePythonSession() {
 
 
 // ==========================================
-// END CHAT WITHOUT HUMAN ESCALATION
+// 10. END AI CHAT
 // ==========================================
 
 async function endChat() {
@@ -514,6 +619,7 @@ async function endChat() {
     }
 
     busy = true;
+
     updateButtons();
 
     const status = addMessage(
@@ -527,6 +633,7 @@ async function endChat() {
             await closePythonSession();
 
         if (!result.success) {
+
             throw new Error(
                 "Session closure failed"
             );
@@ -558,39 +665,44 @@ async function endChat() {
     } finally {
 
         busy = false;
+
         updateButtons();
     }
 }
 
 
 // ==========================================
-// FORMAT SALESFORCE HANDOVER SUMMARY
+// 11. FORMAT SALESFORCE SUMMARY
 // ==========================================
 
 function formatHandoverSummary(fullSummary) {
 
     const cleanSummary = String(
-        fullSummary || "No conversation summary available."
-    ).replace(/\s+/g, " ").trim();
-
-    // Keep a small margin under the
-    // configured Salesforce text limit.
+        fullSummary ||
+        "No conversation summary available."
+    )
+    .replace(/\s+/g, " ")
+    .trim();
 
     if (
         cleanSummary.length <=
         MAX_SF_SUMMARY_LENGTH
     ) {
+
         return cleanSummary;
     }
 
     return cleanSummary
-        .slice(0, MAX_SF_SUMMARY_LENGTH - 3)
+        .slice(
+            0,
+            MAX_SF_SUMMARY_LENGTH - 3
+        )
         .trimEnd() + "...";
 }
 
 
 // ==========================================
-// SALESFORCE MESSAGING READY
+// 12. SALESFORCE READY EVENT
 // ==========================================
 
 window.addEventListener(
@@ -609,7 +721,7 @@ window.addEventListener(
 
 
 // ==========================================
-// HANDOVER TO SALESFORCE
+// 13. HUMAN ESCALATION
 // ==========================================
 
 async function escalateToHuman() {
@@ -624,6 +736,7 @@ async function escalateToHuman() {
     }
 
     busy = true;
+
     updateButtons();
 
     const status = addMessage(
@@ -633,8 +746,9 @@ async function escalateToHuman() {
 
     try {
 
-        // Generate the AI summary only once.
-        // Python closes this AI session.
+        // Prepare session summary only once.
+        // Do not generate another summary
+        // if the Salesforce launch fails.
 
         if (!pendingHandover) {
 
@@ -642,8 +756,9 @@ async function escalateToHuman() {
                 await closePythonSession();
 
             if (!result.success) {
+
                 throw new Error(
-                    "Unable to close AI session"
+                    "AI session closure failed"
                 );
             }
 
@@ -653,21 +768,29 @@ async function escalateToHuman() {
                 );
 
             pendingHandover = {
-                ClientID: DEMO_CLIENT_ID,
-                Brand: DEMO_BRAND,
-                AISessionID: sessionId,
+
+                ClientID:
+                    DEMO_CLIENT_ID,
+
+                Brand:
+                    DEMO_BRAND,
+
+                AISessionID:
+                    sessionId,
+
                 RequestCategory:
-                    lastIntent === "OTHER"
-                        ? "Other"
-                        : "Membership",
-                AISummary: shortSummary
+                    lastCategory,
+
+                AISummary:
+                    shortSummary
             };
 
             chatClosed = true;
         }
 
-        // Diagnostic logging:
-        // Fictional sandbox test data only.
+        console.info(
+            "[AML] Starting Salesforce escalation"
+        );
 
         console.info(
             "[AML] AI Session ID:",
@@ -679,28 +802,33 @@ async function escalateToHuman() {
             pendingHandover.AISummary.length
         );
 
-        console.info(
-            "[AML] Salesforce pre-chat parameters:",
-            pendingHandover
-        );
-
-        // Set hidden fields before launching chat.
+        // Send dynamic AI context to Salesforce.
+        // Must happen before the customer starts
+        // the Salesforce Messaging Session.
 
         embeddedservice_bootstrap.prechatAPI
             .setHiddenPrechatFields(
                 pendingHandover
             );
 
+        console.info(
+            "[AML] Hidden pre-chat fields submitted"
+        );
+
         status.textContent =
             "AI summary prepared. " +
             "Opening Salesforce Messaging...";
+
+        // Salesforce launches a new Messaging Session.
+        // Browser focus restrictions may occasionally
+        // require a direct customer click.
 
         await embeddedservice_bootstrap.utilAPI
             .launchChat();
 
         status.textContent =
             "Your AI conversation has ended. " +
-            "Salesforce Messaging is open. " +
+            "Salesforce Messaging is now open. " +
             "Please send a message there to " +
             "connect with a human support agent.";
 
@@ -709,7 +837,7 @@ async function escalateToHuman() {
         pendingHandover = null;
 
         console.info(
-            "[AML] Salesforce handover launched"
+            "[AML] Human handover launched successfully"
         );
 
     } catch (error) {
@@ -720,34 +848,40 @@ async function escalateToHuman() {
         );
 
         status.textContent =
-            "Unable to open human support. " +
-            "Please try Connect to Human again.";
+            "I couldn't open human support automatically. " +
+            "Please click 'Retry Human Connection'.";
 
     } finally {
 
         busy = false;
+
         updateButtons();
     }
 }
 
 
 // ==========================================
-// START NEW AI CHAT
+// 14. START NEW AI CHAT
 // ==========================================
 
 function showNewChatButton() {
 
-    const button = document.createElement("button");
+    const button =
+        document.createElement("button");
 
-    button.className = "new-chat-button";
+    button.className =
+        "new-chat-button";
 
-    button.textContent = "Start New AI Chat";
+    button.textContent =
+        "Start New AI Chat";
 
-    button.onclick = startNewChat;
+    button.onclick =
+        startNewChat;
 
     messages.appendChild(button);
 
-    messages.scrollTop = messages.scrollHeight;
+    messages.scrollTop =
+        messages.scrollHeight;
 }
 
 
@@ -759,7 +893,9 @@ function startNewChat() {
     busy = false;
 
     lastIntent = "OTHER";
+    lastCategory = "Other";
 
+    handoverCompleted = false;
     pendingHandover = null;
 
     messages.replaceChildren();
@@ -774,21 +910,26 @@ function startNewChat() {
     updateButtons();
 
     if (pythonReady) {
+
         input.focus();
     }
 }
 
 
 // ==========================================
-// KEYBOARD SUPPORT
+// 15. ENTER KEY SUPPORT
 // ==========================================
 
 input.addEventListener(
     "keydown",
     function (event) {
 
-        if (event.key === "Enter") {
+        if (
+            event.key === "Enter"
+        ) {
+
             event.preventDefault();
+
             sendMessage();
         }
     }
@@ -796,7 +937,7 @@ input.addEventListener(
 
 
 // ==========================================
-// INITIALIZE SALESFORCE SANDBOX
+// 16. INITIALIZE SALESFORCE SANDBOX
 // ==========================================
 
 function initEmbeddedMessaging() {
@@ -806,13 +947,20 @@ function initEmbeddedMessaging() {
         embeddedservice_bootstrap.settings.language =
             "en_US";
 
+        // Hide the standard launcher.
+        // Our custom chatbot controls the handover.
+
         embeddedservice_bootstrap.settings
             .hideChatButtonOnLoad = true;
 
         embeddedservice_bootstrap.init(
+
             "00DVD00000IuXdF",
+
             "AML_AI_Human_Escalation",
+
             "https://solnetworkinc--chatbot.sandbox.my.site.com/ESWAMLAIHumanE1798206698290",
+
             {
                 scrt2URL:
                     "https://solnetworkinc--chatbot.sandbox.my.salesforce-scrt.com"
@@ -833,17 +981,18 @@ function initEmbeddedMessaging() {
 
 
 // ==========================================
-// INITIAL PAGE LOAD
+// 17. INITIAL PAGE LOAD
 // ==========================================
 
 startNewChat();
+
 checkPythonConnection();
 
 </script>
 
 
 <!-- ====================================== -->
-<!-- SALESFORCE SANDBOX DEPLOYMENT          -->
+<!-- SALESFORCE SANDBOX BOOTSTRAP            -->
 <!-- ====================================== -->
 
 <script
