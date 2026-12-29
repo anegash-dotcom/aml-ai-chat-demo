@@ -11,15 +11,15 @@
         body {
             font-family: Arial, sans-serif;
             background: #f4f6f9;
-            color: #222;
             padding: 40px;
+            color: #222;
         }
 
         .container {
             max-width: 650px;
             margin: 40px auto;
-            background: white;
             padding: 35px;
+            background: white;
             border-radius: 12px;
             box-shadow: 0 4px 20px rgba(0,0,0,0.08);
         }
@@ -30,34 +30,29 @@
 
         .notice {
             background: #fff4d6;
-            padding: 12px;
             border-radius: 6px;
-            font-size: 13px;
+            padding: 12px;
             margin: 20px 0;
         }
 
         button {
             background: #183e70;
             color: white;
-            padding: 14px 24px;
             border: none;
             border-radius: 8px;
+            padding: 14px 24px;
             font-size: 15px;
             cursor: pointer;
         }
 
-        button:hover:not(:disabled) {
-            background: #24558f;
-        }
-
         button:disabled {
-            background: #aab4c0;
+            opacity: 0.5;
             cursor: not-allowed;
         }
 
         #status {
-            font-size: 14px;
             margin-top: 20px;
+            line-height: 1.5;
         }
     </style>
 </head>
@@ -68,108 +63,207 @@
 
     <h2>AML AI Customer Support</h2>
 
-    <p>
-        Salesforce Sandbox Integration Test
-    </p>
-
-    <p>
-        This website demonstrates AI-to-human escalation
-        using Salesforce Messaging and Omni-Channel.
-    </p>
+    <p>Salesforce Sandbox Integration Test</p>
 
     <div class="notice">
-        TEST ENVIRONMENT — Fictional customer data.
+        TEST ENVIRONMENT — Fictional customer information only.
         No production actions.
     </div>
+
+    <p>
+        This demonstration simulates a customer being
+        escalated from our AI chatbot to a human agent.
+    </p>
 
     <button
         id="testEscalation"
         onclick="testAIEscalation()"
         disabled>
-        Preparing Salesforce Messaging...
+        Initializing Salesforce...
     </button>
 
     <p id="status">
-        Status: Initializing Salesforce Messaging...
+        Waiting for Salesforce Messaging...
     </p>
 
 </div>
 
 
-<!-- ====================================== -->
-<!-- AI ESCALATION TEST LOGIC               -->
-<!-- ====================================== -->
-
 <script type="text/javascript">
+
+    // ==========================================
+    // CONFIGURATION
+    // ==========================================
 
     let messagingReady = false;
     let launcherReady = false;
     let escalationInProgress = false;
+    let prechatConfigured = false;
 
-    const testButton = document.getElementById(
-        "testEscalation"
-    );
+    const button =
+        document.getElementById("testEscalation");
 
-    const statusElement = document.getElementById(
-        "status"
-    );
+    const statusElement =
+        document.getElementById("status");
 
 
-    function updateButtonState() {
+    // ==========================================
+    // DEMO CUSTOMER CONTEXT
+    // ==========================================
 
-        const available =
+    const aiContext = {
+        ClientID: "123456",
+        Brand: "AML",
+        AISessionID: "AI-TEST-001",
+        RequestCategory: "Membership",
+        AISummary:
+            "Customer requested help with their membership. " +
+            "The AI chatbot could not resolve the issue. " +
+            "Customer requested a human agent."
+    };
+
+
+    // ==========================================
+    // UPDATE INTERFACE
+    // ==========================================
+
+    function updateUI() {
+
+        const canLaunch =
             messagingReady &&
             launcherReady &&
+            prechatConfigured &&
             !escalationInProgress;
 
-        testButton.disabled = !available;
+        button.disabled = !canLaunch;
 
         if (escalationInProgress) {
-            testButton.textContent = "Opening Salesforce Chat...";
-        } else if (available) {
-            testButton.textContent = "Test AI Escalation";
+            button.textContent = "Opening Salesforce Chat...";
+        } else if (canLaunch) {
+            button.textContent = "Escalate to Human Agent";
         } else {
-            testButton.textContent =
-                "Preparing Salesforce Messaging...";
+            button.textContent = "Preparing Salesforce...";
         }
     }
 
 
-    // Salesforce API is ready for pre-chat data.
+    // ==========================================
+    // SET HIDDEN PRE-CHAT FIELDS
+    // ==========================================
+
+    function configurePrechat() {
+
+        try {
+
+            if (!messagingReady) {
+                return false;
+            }
+
+            if (
+                !window.embeddedservice_bootstrap ||
+                !embeddedservice_bootstrap.prechatAPI
+            ) {
+                throw new Error(
+                    "Salesforce Pre-Chat API unavailable"
+                );
+            }
+
+            embeddedservice_bootstrap.prechatAPI
+                .setHiddenPrechatFields(aiContext);
+
+            prechatConfigured = true;
+
+            console.info(
+                "[AML Demo] Hidden pre-chat fields configured:",
+                aiContext
+            );
+
+            statusElement.textContent =
+                "Salesforce is ready. " +
+                "AI escalation data has been prepared.";
+
+            updateUI();
+
+            return true;
+
+        } catch (error) {
+
+            prechatConfigured = false;
+
+            console.error(
+                "[AML Demo] Pre-chat configuration failed:",
+                error
+            );
+
+            statusElement.textContent =
+                "Unable to prepare AI escalation data.";
+
+            updateUI();
+
+            return false;
+        }
+    }
+
+
+    // ==========================================
+    // SALESFORCE READY EVENT
+    // ==========================================
 
     window.addEventListener(
         "onEmbeddedMessagingReady",
         function () {
 
+            console.info(
+                "[AML Demo] Salesforce Messaging API ready"
+            );
+
             messagingReady = true;
 
-            statusElement.textContent =
-                "Status: Salesforce Messaging API ready.";
+            // CRITICAL:
+            // Set fields when Salesforce API becomes ready,
+            // BEFORE the conversation is launched.
 
-            updateButtonState();
+            configurePrechat();
+            updateUI();
         }
     );
 
 
-    // Salesforce launcher has been created.
+    // ==========================================
+    // SALESFORCE BUTTON CREATED EVENT
+    // ==========================================
 
     window.addEventListener(
         "onEmbeddedMessagingButtonCreated",
         function () {
 
+            console.info(
+                "[AML Demo] Salesforce launcher created"
+            );
+
             launcherReady = true;
 
-            statusElement.textContent =
-                "Status: Salesforce Messaging ready for testing.";
+            // Hide the standard launcher.
+            // The test escalation button will open chat.
 
-            updateButtonState();
+            try {
+                embeddedservice_bootstrap.utilAPI
+                    .hideChatButton();
+            } catch (error) {
+                console.warn(
+                    "[AML Demo] Could not hide launcher:",
+                    error
+                );
+            }
+
+            updateUI();
         }
     );
 
 
-    // ======================================
-    // TEST AI-TO-HUMAN ESCALATION
-    // ======================================
+    // ==========================================
+    // ESCALATE TO HUMAN
+    // ==========================================
 
     async function testAIEscalation() {
 
@@ -182,76 +276,58 @@
         }
 
         escalationInProgress = true;
-        updateButtonState();
+        updateUI();
 
         try {
 
-            // Fictional data for sandbox testing.
-            // Names must match the Salesforce
-            // Messaging Channel Variable Names.
+            // Refresh the values immediately before launch.
+            // This also supports future dynamic AI summaries.
 
-            const aiContext = {
-                ClientID: "123456",
-                Brand: "AML",
-                AISessionID: "AI-TEST-001",
-                RequestCategory: "Membership",
-                AISummary:
-                    "Customer requested membership assistance. " +
-                    "The AI chatbot could not resolve the request. " +
-                    "Customer requested a human support agent."
-            };
+            if (!configurePrechat()) {
+                throw new Error(
+                    "Pre-chat configuration unsuccessful"
+                );
+            }
 
-
-            // Pass hidden pre-chat parameters.
-            // Must happen before conversation begins.
-
-            embeddedservice_bootstrap.prechatAPI
-                .setHiddenPrechatFields(aiContext);
-
+            console.info(
+                "[AML Demo] Launching human escalation"
+            );
 
             statusElement.textContent =
-                "Status: AI context submitted. " +
-                "Launching Salesforce Messaging...";
-
-
-            // Open Salesforce chat window.
+                "Opening Salesforce Messaging...";
 
             await embeddedservice_bootstrap.utilAPI
                 .launchChat();
 
-
             statusElement.textContent =
-                "Status: Salesforce Messaging launched. " +
-                "Send a message to begin agent routing.";
+                "Salesforce chat opened. " +
+                "Send a test message to start routing.";
 
+            console.info(
+                "[AML Demo] Salesforce chat launched"
+            );
 
         } catch (error) {
 
             console.error(
-                "AI escalation failed:",
+                "[AML Demo] Escalation error:",
                 error
             );
 
             statusElement.textContent =
-                "Status: Escalation failed. " +
-                "Check browser developer console.";
+                "Escalation failed. Check browser console.";
 
         } finally {
 
             escalationInProgress = false;
-            updateButtonState();
+            updateUI();
         }
     }
 
-</script>
 
-
-<!-- ====================================== -->
-<!-- SALESFORCE SANDBOX DEPLOYMENT          -->
-<!-- Existing configuration preserved      -->
-<!-- ====================================== -->
-
-<script type="text/javascript">
+    // ==========================================
+    // INITIALIZE SALESFORCE MESSAGING
+    // ==========================================
 
     function initEmbeddedMessaging() {
 
@@ -259,6 +335,12 @@
 
             embeddedservice_bootstrap.settings.language =
                 "en_US";
+
+            // Hide the Salesforce launcher at startup.
+            // We only want human escalation via our button.
+
+            embeddedservice_bootstrap.settings
+                .hideChatButtonOnLoad = true;
 
             embeddedservice_bootstrap.init(
                 "00DVD00000IuXdF",
@@ -270,20 +352,24 @@
                 }
             );
 
-        } catch (err) {
+        } catch (error) {
 
             console.error(
-                "Error loading Embedded Messaging:",
-                err
+                "[AML Demo] Initialization failed:",
+                error
             );
 
             statusElement.textContent =
-                "Status: Failed to initialize Salesforce Messaging.";
+                "Salesforce Messaging initialization failed.";
         }
     }
 
 </script>
 
+
+<!-- ====================================== -->
+<!-- SALESFORCE SANDBOX BOOTSTRAP            -->
+<!-- ====================================== -->
 
 <script
     type="text/javascript"
