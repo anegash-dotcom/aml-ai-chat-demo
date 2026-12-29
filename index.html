@@ -1,375 +1,789 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
 
-    <title>AML AI Chatbot - Salesforce Sandbox</title>
+<title>AML AI Customer Support — Sandbox</title>
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            padding: 40px;
-            color: #222;
-        }
+<style>
+* {
+    box-sizing: border-box;
+}
 
-        .container {
-            max-width: 650px;
-            margin: 40px auto;
-            padding: 35px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-        }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    color: #233247;
+}
 
-        h2 {
-            color: #183e70;
-        }
+.chat-app {
+    width: min(480px, 96vw);
+    height: min(740px, 94vh);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px #0002;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
 
-        .notice {
-            background: #fff4d6;
-            border-radius: 6px;
-            padding: 12px;
-            margin: 20px 0;
-        }
+header {
+    background: #183e70;
+    color: white;
+    padding: 20px;
+}
 
-        button {
-            background: #183e70;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 14px 24px;
-            font-size: 15px;
-            cursor: pointer;
-        }
+header h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+}
 
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
+header small {
+    color: #e3edf9;
+}
 
-        #status {
-            margin-top: 20px;
-            line-height: 1.5;
-        }
-    </style>
+.notice {
+    background: #fff4d6;
+    padding: 10px;
+    font-size: 12px;
+    text-align: center;
+}
+
+#connection-status {
+    padding: 8px 14px;
+    font-size: 12px;
+    background: #f5f7fa;
+    border-bottom: 1px solid #eee;
+}
+
+#messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.bubble {
+    padding: 12px 14px;
+    border-radius: 14px;
+    max-width: 88%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.bot {
+    background: #f0f2f5;
+    align-self: flex-start;
+}
+
+.user {
+    background: #dceafb;
+    align-self: flex-end;
+}
+
+.system {
+    background: #edf8f1;
+    border: 1px solid #b7e2c6;
+    align-self: stretch;
+    max-width: 100%;
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid #eee;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.human-button {
+    background: #183e70;
+    color: white;
+    flex: 1;
+}
+
+.end-button {
+    background: #fff;
+    color: #a12c25;
+    border: 1px solid #e7c6c4;
+    flex: 1;
+}
+
+footer {
+    padding: 12px;
+    border-top: 1px solid #eee;
+    display: flex;
+    gap: 8px;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 20px;
+    border: 1px solid #d5dbe3;
+    font-size: 14px;
+}
+
+.send-button {
+    background: #183e70;
+    color: white;
+    border-radius: 20px;
+    padding: 0 18px;
+}
+
+.new-chat-button {
+    background: #183e70;
+    color: white;
+    margin-top: 8px;
+}
+
+@media (max-width: 500px) {
+    body {
+        display: block;
+    }
+
+    .chat-app {
+        width: 100%;
+        height: 100dvh;
+        border-radius: 0;
+    }
+}
+</style>
 </head>
 
 <body>
 
-<div class="container">
+<div class="chat-app">
 
-    <h2>AML AI Customer Support</h2>
-
-    <p>Salesforce Sandbox Integration Test</p>
+    <header>
+        <h2>AML Customer Support</h2>
+        <small>● AI Assistant — Sandbox Demo</small>
+    </header>
 
     <div class="notice">
-        TEST ENVIRONMENT — Fictional customer information only.
-        No production actions.
+        Test environment · Simulated membership data
+        · No real account actions
     </div>
 
-    <p>
-        This demonstration simulates a customer being
-        escalated from our AI chatbot to a human agent.
-    </p>
+    <div id="connection-status">
+        Connecting to Python AI Agent...
+    </div>
 
-    <button
-        id="testEscalation"
-        onclick="testAIEscalation()"
-        disabled>
-        Initializing Salesforce...
-    </button>
+    <main id="messages"></main>
 
-    <p id="status">
-        Waiting for Salesforce Messaging...
-    </p>
+    <div class="actions">
+        <button
+            id="human-button"
+            class="human-button"
+            onclick="escalateToHuman()"
+            disabled>
+            Connect to Human
+        </button>
+
+        <button
+            id="end-button"
+            class="end-button"
+            onclick="endChat()"
+            disabled>
+            End Chat
+        </button>
+    </div>
+
+    <footer>
+        <input
+            id="message-input"
+            placeholder="Type your message..."
+            maxlength="2000"
+            autocomplete="off"
+            disabled>
+
+        <button
+            id="send-button"
+            class="send-button"
+            onclick="sendMessage()"
+            disabled>
+            Send
+        </button>
+    </footer>
 
 </div>
 
 
-<script type="text/javascript">
+<script>
 
-    // ==========================================
-    // CONFIGURATION
-    // ==========================================
+// ==========================================
+// CONFIGURATION
+// ==========================================
 
-    let messagingReady = false;
-    let launcherReady = false;
-    let escalationInProgress = false;
-    let prechatConfigured = false;
+// Local Python backend.
+// Works only on the computer running FastAPI.
 
-    const button =
-        document.getElementById("testEscalation");
+const API_BASE = "http://127.0.0.1:8000";
 
-    const statusElement =
-        document.getElementById("status");
+const DEMO_CLIENT_ID = "123456";
+const DEMO_BRAND = "AML";
 
+let sessionId = crypto.randomUUID();
 
-    // ==========================================
-    // DEMO CUSTOMER CONTEXT
-    // ==========================================
+let pythonReady = false;
+let salesforceReady = false;
 
-    const aiContext = {
-        ClientID: "123456",
-        Brand: "AML",
-        AISessionID: "AI-TEST-001",
-        RequestCategory: "Membership",
-        AISummary:
-            "Customer requested help with their membership. " +
-            "The AI chatbot could not resolve the issue. " +
-            "Customer requested a human agent."
-    };
+let busy = false;
+let chatClosed = false;
+let handoverCompleted = false;
 
+let lastIntent = "OTHER";
 
-    // ==========================================
-    // UPDATE INTERFACE
-    // ==========================================
+// Retains the prepared summary if Salesforce
+// launch fails and the customer retries.
+let pendingHandover = null;
 
-    function updateUI() {
+const messages =
+    document.getElementById("messages");
 
-        const canLaunch =
-            messagingReady &&
-            launcherReady &&
-            prechatConfigured &&
-            !escalationInProgress;
+const input =
+    document.getElementById("message-input");
 
-        button.disabled = !canLaunch;
+const sendButton =
+    document.getElementById("send-button");
 
-        if (escalationInProgress) {
-            button.textContent = "Opening Salesforce Chat...";
-        } else if (canLaunch) {
-            button.textContent = "Escalate to Human Agent";
-        } else {
-            button.textContent = "Preparing Salesforce...";
-        }
-    }
+const humanButton =
+    document.getElementById("human-button");
+
+const endButton =
+    document.getElementById("end-button");
+
+const connectionStatus =
+    document.getElementById("connection-status");
 
 
-    // ==========================================
-    // SET HIDDEN PRE-CHAT FIELDS
-    // ==========================================
+// ==========================================
+// API COMMUNICATION
+// ==========================================
 
-    function configurePrechat() {
+async function callPython(path, payload) {
 
-        try {
-
-            if (!messagingReady) {
-                return false;
-            }
-
-            if (
-                !window.embeddedservice_bootstrap ||
-                !embeddedservice_bootstrap.prechatAPI
-            ) {
-                throw new Error(
-                    "Salesforce Pre-Chat API unavailable"
-                );
-            }
-
-            embeddedservice_bootstrap.prechatAPI
-                .setHiddenPrechatFields(aiContext);
-
-            prechatConfigured = true;
-
-            console.info(
-                "[AML Demo] Hidden pre-chat fields configured:",
-                aiContext
-            );
-
-            statusElement.textContent =
-                "Salesforce is ready. " +
-                "AI escalation data has been prepared.";
-
-            updateUI();
-
-            return true;
-
-        } catch (error) {
-
-            prechatConfigured = false;
-
-            console.error(
-                "[AML Demo] Pre-chat configuration failed:",
-                error
-            );
-
-            statusElement.textContent =
-                "Unable to prepare AI escalation data.";
-
-            updateUI();
-
-            return false;
-        }
-    }
-
-
-    // ==========================================
-    // SALESFORCE READY EVENT
-    // ==========================================
-
-    window.addEventListener(
-        "onEmbeddedMessagingReady",
-        function () {
-
-            console.info(
-                "[AML Demo] Salesforce Messaging API ready"
-            );
-
-            messagingReady = true;
-
-            // CRITICAL:
-            // Set fields when Salesforce API becomes ready,
-            // BEFORE the conversation is launched.
-
-            configurePrechat();
-            updateUI();
+    const response = await fetch(
+        API_BASE + path,
+        {
+            method: "POST",
+            targetAddressSpace: "loopback",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
         }
     );
 
+    if (!response.ok) {
+        throw new Error(
+            "Python API request failed: " +
+            response.status
+        );
+    }
 
-    // ==========================================
-    // SALESFORCE BUTTON CREATED EVENT
-    // ==========================================
+    return await response.json();
+}
 
-    window.addEventListener(
-        "onEmbeddedMessagingButtonCreated",
-        function () {
 
-            console.info(
-                "[AML Demo] Salesforce launcher created"
-            );
+// ==========================================
+// CHAT DISPLAY
+// ==========================================
 
-            launcherReady = true;
+function addMessage(text, type = "bot") {
 
-            // Hide the standard launcher.
-            // The test escalation button will open chat.
+    const bubble = document.createElement("div");
 
-            try {
-                embeddedservice_bootstrap.utilAPI
-                    .hideChatButton();
-            } catch (error) {
-                console.warn(
-                    "[AML Demo] Could not hide launcher:",
-                    error
-                );
+    bubble.className = "bubble " + type;
+    bubble.textContent = text;
+
+    messages.appendChild(bubble);
+
+    messages.scrollTop = messages.scrollHeight;
+
+    return bubble;
+}
+
+
+function updateButtons() {
+
+    const canChat =
+        pythonReady &&
+        !busy &&
+        !chatClosed;
+
+    input.disabled = !canChat;
+    sendButton.disabled = !canChat;
+
+    endButton.disabled =
+        !pythonReady ||
+        busy ||
+        chatClosed;
+
+    humanButton.disabled =
+        !pythonReady ||
+        !salesforceReady ||
+        busy ||
+        (chatClosed && !pendingHandover);
+}
+
+
+// ==========================================
+// CHECK PYTHON CONNECTION
+// ==========================================
+
+async function checkPythonConnection() {
+
+    try {
+
+        const response = await fetch(
+            API_BASE + "/demo-health",
+            {
+                targetAddressSpace: "loopback"
             }
+        );
 
-            updateUI();
+        if (!response.ok) {
+            throw new Error("Python unavailable");
         }
+
+        const data = await response.json();
+
+        pythonReady = data.connected === true;
+
+        connectionStatus.textContent =
+            pythonReady
+                ? "● Python AI Agent connected"
+                : "Python backend unavailable";
+
+    } catch (error) {
+
+        pythonReady = false;
+
+        connectionStatus.textContent =
+            "Python not connected. Start FastAPI locally.";
+
+        console.error(
+            "Python connection error:",
+            error
+        );
+    }
+
+    updateButtons();
+}
+
+
+// ==========================================
+// SEND CUSTOMER MESSAGE
+// ==========================================
+
+async function sendMessage() {
+
+    const message = input.value.trim();
+
+    if (
+        !message ||
+        busy ||
+        chatClosed ||
+        !pythonReady
+    ) {
+        return;
+    }
+
+    busy = true;
+    updateButtons();
+
+    addMessage(message, "user");
+
+    input.value = "";
+
+    const typing = addMessage(
+        "Thinking...",
+        "bot"
     );
 
+    try {
 
-    // ==========================================
-    // ESCALATE TO HUMAN
-    // ==========================================
+        const data = await callPython(
+            "/chat",
+            {
+                sessionId: sessionId,
+                clientId: DEMO_CLIENT_ID,
+                message: message
+            }
+        );
 
-    async function testAIEscalation() {
+        typing.textContent = data.reply;
 
-        if (
-            !messagingReady ||
-            !launcherReady ||
-            escalationInProgress
-        ) {
-            return;
+        lastIntent = data.intent || "OTHER";
+
+        if (data.escalationRequired) {
+
+            addMessage(
+                "I can connect you to a human " +
+                "support agent. Please use the " +
+                "'Connect to Human' button.",
+                "bot"
+            );
+
+        } else if (lastIntent === "OTHER") {
+
+            addMessage(
+                "If you need assistance with " +
+                "this issue, you can choose " +
+                "'Connect to Human'.",
+                "bot"
+            );
         }
 
-        escalationInProgress = true;
-        updateUI();
+    } catch (error) {
 
-        try {
+        console.error(
+            "AI chat error:",
+            error
+        );
 
-            // Refresh the values immediately before launch.
-            // This also supports future dynamic AI summaries.
+        typing.textContent =
+            "I couldn't process your message. " +
+            "Please try again.";
 
-            if (!configurePrechat()) {
+    } finally {
+
+        busy = false;
+        updateButtons();
+        input.focus();
+    }
+}
+
+
+// ==========================================
+// END AI SESSION
+// ==========================================
+
+async function closePythonSession() {
+
+    return await callPython(
+        "/chat/end",
+        {
+            sessionId: sessionId
+        }
+    );
+}
+
+
+// ==========================================
+// END CHAT WITHOUT HUMAN ESCALATION
+// ==========================================
+
+async function endChat() {
+
+    if (
+        busy ||
+        chatClosed ||
+        !pythonReady
+    ) {
+        return;
+    }
+
+    busy = true;
+    updateButtons();
+
+    const status = addMessage(
+        "Preparing session summary...",
+        "bot"
+    );
+
+    try {
+
+        const result =
+            await closePythonSession();
+
+        status.textContent =
+            "Your AI chat has ended.";
+
+        addMessage(
+            "SESSION SUMMARY\n\n" +
+            result.summary,
+            "system"
+        );
+
+        chatClosed = true;
+
+        showNewChatButton();
+
+    } catch (error) {
+
+        console.error(
+            "End chat failed:",
+            error
+        );
+
+        status.textContent =
+            "Unable to end the chat. Please retry.";
+
+    } finally {
+
+        busy = false;
+        updateButtons();
+    }
+}
+
+
+// ==========================================
+// SALESFORCE MESSAGING READY
+// ==========================================
+
+window.addEventListener(
+    "onEmbeddedMessagingReady",
+    function () {
+
+        salesforceReady = true;
+
+        console.info(
+            "[AML] Salesforce Messaging ready"
+        );
+
+        // Hide the standard launcher.
+        // Human escalation happens through
+        // our custom chatbot button.
+
+        updateButtons();
+    }
+);
+
+
+// ==========================================
+// HANDOVER TO SALESFORCE
+// ==========================================
+
+async function escalateToHuman() {
+
+    if (
+        busy ||
+        !pythonReady ||
+        !salesforceReady ||
+        handoverCompleted
+    ) {
+        return;
+    }
+
+    busy = true;
+    updateButtons();
+
+    const status = addMessage(
+        "Preparing handover to a human agent...",
+        "bot"
+    );
+
+    try {
+
+        // Generate the summary only once.
+        // The Python session is closed here.
+
+        if (!pendingHandover) {
+
+            const result =
+                await closePythonSession();
+
+            if (!result.success) {
                 throw new Error(
-                    "Pre-chat configuration unsuccessful"
+                    "Unable to close AI session"
                 );
             }
 
-            console.info(
-                "[AML Demo] Launching human escalation"
+            pendingHandover = {
+                ClientID: DEMO_CLIENT_ID,
+                Brand: DEMO_BRAND,
+                AISessionID: sessionId,
+                RequestCategory:
+                    lastIntent === "OTHER"
+                        ? "Other"
+                        : "Membership",
+                AISummary: result.summary.slice(
+                    0,
+                    500
+                )
+            };
+
+            chatClosed = true;
+        }
+
+        console.info(
+            "[AML] Preparing Salesforce handover",
+            pendingHandover
+        );
+
+        // Send dynamic AI values to Salesforce.
+
+        embeddedservice_bootstrap.prechatAPI
+            .setHiddenPrechatFields(
+                pendingHandover
             );
 
-            statusElement.textContent =
-                "Opening Salesforce Messaging...";
+        // Launch Salesforce Messaging.
 
-            await embeddedservice_bootstrap.utilAPI
-                .launchChat();
+        await embeddedservice_bootstrap.utilAPI
+            .launchChat();
 
-            statusElement.textContent =
-                "Salesforce chat opened. " +
-                "Send a test message to start routing.";
+        status.textContent =
+            "Your AI conversation has ended. " +
+            "Salesforce Messaging is open. " +
+            "Please send a message there to " +
+            "connect with a human support agent.";
 
-            console.info(
-                "[AML Demo] Salesforce chat launched"
-            );
+        handoverCompleted = true;
+        pendingHandover = null;
 
-        } catch (error) {
+        console.info(
+            "[AML] Human handover launched"
+        );
 
-            console.error(
-                "[AML Demo] Escalation error:",
-                error
-            );
+    } catch (error) {
 
-            statusElement.textContent =
-                "Escalation failed. Check browser console.";
+        console.error(
+            "[AML] Escalation failed:",
+            error
+        );
 
-        } finally {
+        status.textContent =
+            "Unable to open human support. " +
+            "Please try Connect to Human again.";
 
-            escalationInProgress = false;
-            updateUI();
+    } finally {
+
+        busy = false;
+        updateButtons();
+    }
+}
+
+
+// ==========================================
+// NEW AI SESSION
+// ==========================================
+
+function showNewChatButton() {
+
+    const button = document.createElement("button");
+
+    button.className = "new-chat-button";
+    button.textContent = "Start New AI Chat";
+
+    button.onclick = startNewChat;
+
+    messages.appendChild(button);
+
+    messages.scrollTop = messages.scrollHeight;
+}
+
+
+function startNewChat() {
+
+    sessionId = crypto.randomUUID();
+
+    chatClosed = false;
+    busy = false;
+
+    lastIntent = "OTHER";
+    pendingHandover = null;
+
+    messages.replaceChildren();
+
+    addMessage(
+        "Hi there! 👋 Welcome to AML Support. " +
+        "I'm your AI assistant. " +
+        "How can I help you today?",
+        "bot"
+    );
+
+    updateButtons();
+    input.focus();
+}
+
+
+// ==========================================
+// KEYBOARD SUPPORT
+// ==========================================
+
+input.addEventListener(
+    "keydown",
+    function (event) {
+
+        if (event.key === "Enter") {
+            event.preventDefault();
+            sendMessage();
         }
     }
+);
 
 
-    // ==========================================
-    // INITIALIZE SALESFORCE MESSAGING
-    // ==========================================
+// ==========================================
+// SALESFORCE SANDBOX INITIALIZATION
+// ==========================================
 
-    function initEmbeddedMessaging() {
+function initEmbeddedMessaging() {
 
-        try {
+    try {
 
-            embeddedservice_bootstrap.settings.language =
-                "en_US";
+        embeddedservice_bootstrap.settings.language =
+            "en_US";
 
-            // Hide the Salesforce launcher at startup.
-            // We only want human escalation via our button.
+        embeddedservice_bootstrap.settings
+            .hideChatButtonOnLoad = true;
 
-            embeddedservice_bootstrap.settings
-                .hideChatButtonOnLoad = true;
+        embeddedservice_bootstrap.init(
+            "00DVD00000IuXdF",
+            "AML_AI_Human_Escalation",
+            "https://solnetworkinc--chatbot.sandbox.my.site.com/ESWAMLAIHumanE1798206698290",
+            {
+                scrt2URL:
+                    "https://solnetworkinc--chatbot.sandbox.my.salesforce-scrt.com"
+            }
+        );
 
-            embeddedservice_bootstrap.init(
-                "00DVD00000IuXdF",
-                "AML_AI_Human_Escalation",
-                "https://solnetworkinc--chatbot.sandbox.my.site.com/ESWAMLAIHumanE1798206698290",
-                {
-                    scrt2URL:
-                        "https://solnetworkinc--chatbot.sandbox.my.salesforce-scrt.com"
-                }
-            );
+    } catch (error) {
 
-        } catch (error) {
-
-            console.error(
-                "[AML Demo] Initialization failed:",
-                error
-            );
-
-            statusElement.textContent =
-                "Salesforce Messaging initialization failed.";
-        }
+        console.error(
+            "Salesforce initialization failed:",
+            error
+        );
     }
+}
+
+
+// ==========================================
+// INITIAL PAGE LOAD
+// ==========================================
+
+startNewChat();
+checkPythonConnection();
 
 </script>
 
 
-<!-- ====================================== -->
-<!-- SALESFORCE SANDBOX BOOTSTRAP            -->
-<!-- ====================================== -->
+<!-- SALESFORCE SANDBOX DEPLOYMENT -->
 
 <script
     type="text/javascript"
