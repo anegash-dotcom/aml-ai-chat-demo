@@ -22,6 +22,25 @@
     <p id="status">
         Status: Waiting for Salesforce integration
     </p>
+<script type='text/javascript'>
+	function initEmbeddedMessaging() {
+		try {
+			embeddedservice_bootstrap.settings.language = 'en_US'; // For example, enter 'en' or 'en-US'
+
+			embeddedservice_bootstrap.init(
+				'00DVD00000IuXdF',
+				'AML_AI_Human_Escalation',
+				'https://solnetworkinc--chatbot.sandbox.my.site.com/ESWAMLAIHumanE1798206698290',
+				{
+					scrt2URL: 'https://solnetworkinc--chatbot.sandbox.my.salesforce-scrt.com'
+				}
+			);
+		} catch (err) {
+			console.error('Error loading Embedded Messaging: ', err);
+		}
+	};
+</script>
+<script type='text/javascript' src='https://solnetworkinc--chatbot.sandbox.my.site.com/ESWAMLAIHumanE1798206698290/assets/js/bootstrap.min.js' onload='initEmbeddedMessaging()'></script>
 
 </body>
 </html>
