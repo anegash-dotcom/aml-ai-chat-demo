@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AML AI Customer Support — Unified Sandbox (1.8.1 inline initialization fix)</title>
+<title>AML AI Customer Support — AML Customer Support · Demo</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef2f7;color:#233247;font-family:Arial,sans-serif}
 .chat-app{width:min(520px,96vw);height:min(760px,94vh);display:flex;flex-direction:column;overflow:hidden;background:white;border-radius:16px;box-shadow:0 8px 30px #0002}
@@ -41,14 +41,14 @@ footer{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}input{flex:1;
 </head>
 <body>
 <div class="chat-app">
-  <header><h2>AML Customer Support</h2><small id="header-subtitle">● AI Assistant — Sandbox Demo</small></header>
-  <div class="notice">Test environment · Simulated membership data · No real account actions</div>
-  <div id="connection-status">Connecting to Python AI Agent...</div>
+  <header><h2>AML Customer Support</h2><small id="header-subtitle">● Here to help</small></header>
+  <div class="notice">Demo experience · Account information shown is illustrative</div>
+  <div id="connection-status">Connecting to support...</div>
   <section id="ai-panel">
   <main id="messages" aria-live="polite"></main>
   <div class="actions">
-    <button id="human-button" class="human-button" onclick="escalateToHuman()" hidden disabled>Connect to Human</button>
-    <button id="end-button" class="end-button" onclick="endChat()" disabled>End Chat</button>
+    <button id="human-button" class="human-button" onclick="escalateToHuman()" hidden disabled>Speak with support</button>
+    <button id="end-button" class="end-button" onclick="endChat()" disabled>End conversation</button>
   </div>
   <footer>
     <input id="message-input" placeholder="Type your message..." maxlength="2000" autocomplete="off" disabled>
@@ -56,15 +56,15 @@ footer{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}input{flex:1;
   </footer>
   </section>
   <section id="human-panel" class="sf-parked">
-    <div id="human-status">Connecting you to our support team...</div>
+    <div id="human-status">Connecting you with our support team...</div>
     <div id="salesforce-chat-container"></div>
     <div id="after-human" hidden>
-      <strong>Your human support conversation has ended.</strong>
-      <p>For a new request, our AI assistant will guide you first.</p>
-      <button type="button" onclick="returnToAI()">Start New AI Chat</button>
+      <strong>Your conversation has ended.</strong>
+      <p>If there’s anything else you need, you can start another conversation.</p>
+      <button type="button" onclick="returnToAI()">Start a new conversation</button>
     </div>
     <div class="actions" id="handover-retry" hidden>
-      <button class="human-button" onclick="retryHumanLaunch()">Retry Human Connection</button>
+      <button class="human-button" onclick="retryHumanLaunch()">Try connecting again</button>
     </div>
   </section>
 </div>
@@ -109,12 +109,12 @@ const subtitle = document.getElementById("header-subtitle");
 function showAI() {
     aiPanel.hidden = false;
     humanPanel.classList.add("sf-parked");
-    subtitle.textContent = "● AI Assistant — Sandbox Demo";
+    subtitle.textContent = "● Here to help";
 }
 function showHuman() {
     aiPanel.hidden = true;
     humanPanel.classList.remove("sf-parked");
-    subtitle.textContent = "● Human Support — Salesforce Sandbox";
+    subtitle.textContent = "● Connected to our support team";
 }
 
 
@@ -138,8 +138,8 @@ function updateButtons() {
     // Keep a recovery action visible even when Salesforce is not ready.
     humanButton.disabled = busy || !pythonReady || handoverCompleted;
     humanButton.textContent = approved
-        ? (salesforceReady ? "Connect to Human" : "Waiting for Salesforce — Retry")
-        : "Connect to Human";
+        ? (salesforceReady ? "Speak with support" : "Connecting you...")
+        : "Speak with support";
 }
 
 async function callPython(path, payload) {
@@ -161,16 +161,16 @@ async function checkPythonConnection() {
         const response = await fetch(API_BASE + "/demo-health", {targetAddressSpace: "loopback"});
         if (!response.ok) throw new Error("Backend unavailable");
         const data = await response.json();
-        pythonReady = data.connected === true && data.version === "1.8.1";
+        pythonReady = data.connected === true && data.version === "1.9.0";
         connectionStatus.textContent = pythonReady
-            ? "● Python connected · v" + data.version + " · Salesforce " + data.sfWriteMode
-            : "Python backend version mismatch or unavailable";
+            ? "● Support is available"
+            : "We’re having trouble connecting right now";
         if (data.sfWriteMode !== "sandbox") {
-            addMessage("Salesforce Case writes are disabled (dry-run mode).", "system");
+            addMessage("This is a demonstration; some account features are simulated.", "system");
         }
     } catch (error) {
         pythonReady = false;
-        connectionStatus.textContent = "Python disconnected. Start FastAPI locally.";
+        connectionStatus.textContent = "We’re temporarily unable to connect. Please try again shortly.";
         console.error("[AML] Connection failure", error);
     }
     updateButtons();
@@ -186,7 +186,7 @@ async function sendMessage() {
     updateButtons();
     addMessage(text, "user");
     input.value = "";
-    const thinking = addMessage("Thinking...", "bot");
+    const thinking = addMessage("One moment...", "bot");
     let automaticHandover = false;
     try {
         const result = await callPython("/chat", {
@@ -200,12 +200,12 @@ async function sendMessage() {
         console.info("[AML] Session", sessionId, "Case", lastCaseNumber,
             "Decision", escalationDecision, "Case synchronized", result.caseSynced);
         if (result.caseSynced === false) {
-            addMessage("The reply is available, but Salesforce Case synchronization is pending.", "system");
+            addMessage("Your conversation is being saved. Some details may take a moment to appear.", "system");
         }
         automaticHandover = escalationDecision === "REQUIRED" && escalationApproved;
     } catch (error) {
         console.error("[AML] Chat error", error);
-        thinking.textContent = "I couldn't process or record your request. Please retry your message.";
+        thinking.textContent = "Sorry, something interrupted your request. Could you try sending it again?";
         input.value = text; // Allow the same message to be retried.
     } finally {
         busy = false;
@@ -218,14 +218,14 @@ async function sendMessage() {
         waitingForSalesforce = true;
         if (!salesforceReady) {
             handoverStatusBubble = addMessage(
-                "Your request qualifies for human support. Connecting to Salesforce...", "system"
+                "I’m connecting you with our support team...", "system"
             );
             console.warn("[AML] Escalation approved; waiting for Salesforce onEmbeddedMessagingReady");
             clearTimeout(sfReadyWarningTimer);
             sfReadyWarningTimer = setTimeout(() => {
                 if (waitingForSalesforce && !salesforceReady && handoverStatusBubble) {
                     handoverStatusBubble.textContent =
-                        "Salesforce Messaging has not initialized. Please refresh the page and retry in a fresh incognito window, or inspect the browser Console for a Salesforce error.";
+                        "It’s taking longer than expected to connect. Please try again, or refresh the page.";
                 }
             }, 12000);
         } else {
@@ -249,7 +249,7 @@ async function escalateToHuman() {
         waitingForSalesforce = true;
         if (!handoverStatusBubble) {
             handoverStatusBubble = addMessage(
-                "Waiting for Salesforce Messaging to initialize...", "system"
+                "Connecting you with our support team...", "system"
             );
         }
         console.warn("[AML] Handover queued; Salesforce SDK not ready yet");
@@ -266,11 +266,11 @@ async function escalateToHuman() {
     waitingForSalesforce = false;
     clearTimeout(sfReadyWarningTimer);
     if (handoverStatusBubble) {
-        handoverStatusBubble.textContent = "Salesforce is ready. Preparing your handover...";
+        handoverStatusBubble.textContent = "Just a moment while I share the details with our team...";
     }
     busy = true;
     updateButtons();
-    const status = addMessage("Preparing approved human handover...", "bot");
+    const status = addMessage("Getting everything ready for your support specialist...", "bot");
     try {
         if (!pendingHandover) {
             const result = await callPython("/chat/handover", {sessionId});
@@ -291,29 +291,29 @@ async function escalateToHuman() {
         console.info("[AML] Launching Messaging for AI Session", sessionId,
             "Case", lastCaseNumber, "Short summary length", pendingHandover.AISummary.length);
         embeddedservice_bootstrap.prechatAPI.setHiddenPrechatFields(pendingHandover);
-        status.textContent = "AI context prepared. Opening human support in the same chat panel...";
+        status.textContent = "Opening your conversation with our team...";
         showHuman();
         handoverRetry.hidden = true;
         afterHuman.hidden = true;
         await embeddedservice_bootstrap.utilAPI.launchChat();
         handoverCompleted = true;
         pendingHandover = null;
-        status.textContent = "Salesforce Messaging has opened inside AML support.";
-        humanStatus.textContent = "Human support is ready. Send a message below to begin.";
+        status.textContent = "You’re now connected to our support team.";
+        humanStatus.textContent = "You can send a message below to continue with our team.";
         try {
             const completed = await callPython("/chat/handover/complete", {sessionId});
             if (!completed.caseSynced) {
-                addMessage("Salesforce Case update is pending. Human chat can continue.", "system");
+                addMessage("You can continue chatting while we finish saving the conversation details.", "system");
             }
         } catch (error) {
             console.error("[AML] Final handover outcome sync pending", error);
-            addMessage("Human chat is open, but the Case outcome update needs reconciliation.", "system");
+            addMessage("Your conversation is open. Some details may take longer to appear in our records.", "system");
         }
     } catch (error) {
         console.error("[AML] Salesforce handover failed", error);
-        status.textContent = "Couldn't open human support automatically. Please retry.";
+        status.textContent = "We couldn’t connect you just now. Please try again.";
         showHuman();
-        humanStatus.textContent = "Unable to open the human support interface.";
+        humanStatus.textContent = "We couldn’t open the conversation. Please try again.";
         handoverRetry.hidden = false;
     } finally {
         busy = false;
@@ -326,7 +326,7 @@ async function acceptEscalationOffer() {
     busy = true;
     updateButtons();
     addMessage("Yes, connect me to a human agent.", "user");
-    const status = addMessage("Confirming your request...", "bot");
+    const status = addMessage("Of course, one moment...", "bot");
     let approved = false;
     try {
         const result = await callPython("/chat", {
@@ -340,7 +340,7 @@ async function acceptEscalationOffer() {
         approved = escalationDecision === "REQUIRED" && escalationApproved;
     } catch (error) {
         console.error("[AML] Offer confirmation failed", error);
-        status.textContent = "Unable to confirm the handover. Please try again.";
+        status.textContent = "Sorry, I couldn’t confirm that. Please try again.";
     } finally {
         busy = false;
         updateButtons();
@@ -355,20 +355,22 @@ async function endChat() {
     if (busy || chatClosed || !pythonReady || escalationApproved) return;
     busy = true;
     updateButtons();
-    const status = addMessage("Saving the full conversation summary to Salesforce...", "bot");
+    const status = addMessage("Finishing up your conversation...", "bot");
     try {
         const result = await callPython("/chat/end", {sessionId});
         if (!result.success) throw new Error("Session closure failed");
         lastCaseNumber = result.caseNumber || lastCaseNumber;
         chatClosed = true;
         status.textContent = result.caseSynced
-            ? "AI chat completed. Salesforce Case " + (lastCaseNumber || "") + " updated."
-            : "Chat completed. Salesforce synchronization is pending.";
-        addMessage("SESSION SUMMARY\n\n" + result.summary, "system");
+            ? "Thanks for chatting with us. Your conversation has ended."
+            : "Your conversation has ended. Thank you for contacting us.";
+        // The detailed Case summary is an internal record, not a customer-facing transcript.
+        // Keep it in Salesforce and avoid displaying confidential agent notes here.
+        addMessage("We’ve saved the details of this conversation for reference.", "system");
         showNewChatButton();
     } catch (error) {
         console.error("[AML] End chat error", error);
-        status.textContent = "Unable to finish the chat. Please retry.";
+        status.textContent = "We couldn’t finish up just yet. Please try again.";
     } finally {
         busy = false;
         updateButtons();
@@ -378,7 +380,7 @@ async function endChat() {
 function showNewChatButton() {
     const button = document.createElement("button");
     button.className = "new-chat-button";
-    button.textContent = "Start New AI Chat";
+    button.textContent = "Start a new conversation";
     button.onclick = startNewChat;
     messages.appendChild(button);
     messages.scrollTop = messages.scrollHeight;
@@ -397,7 +399,7 @@ function startNewChat() {
     clearTimeout(sfReadyWarningTimer);
     messages.replaceChildren();
     showAI();
-    addMessage("Hi there! 👋 Welcome to AML Support. How can I help you today?", "bot");
+    addMessage("Welcome to AML Support! How can I help you today? You can write in whichever language you prefer.", "bot");
     updateButtons();
     if (pythonReady) input.focus();
 }
@@ -420,7 +422,7 @@ function humanConversationEnded(source) {
     salesforceContainer.hidden = true;
     handoverRetry.hidden = true;
     afterHuman.hidden = false;
-    humanStatus.textContent = "Your human support conversation has ended.";
+    humanStatus.textContent = "Your conversation has ended.";
 }
 
 function sfSessionEndedPayload(detail) {
