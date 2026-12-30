@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AML AI Customer Support — Unified Sandbox (1.8.1 readiness fix)</title>
+<title>AML AI Customer Support — Unified Sandbox (1.8.1 inline initialization fix)</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef2f7;color:#233247;font-family:Arial,sans-serif}
 .chat-app{width:min(520px,96vw);height:min(760px,94vh);display:flex;flex-direction:column;overflow:hidden;background:white;border-radius:16px;box-shadow:0 8px 30px #0002}
@@ -18,7 +18,20 @@ button{padding:12px;border:0;border-radius:8px;font-size:13px;cursor:pointer}but
 .human-button{flex:1;background:#183e70;color:white}.end-button{flex:1;background:white;color:#a12c25;border:1px solid #e7c6c4}
 footer{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}input{flex:1;min-width:0;padding:12px;border-radius:20px;border:1px solid #d5dbe3;font-size:14px}
 .send-button,.new-chat-button{background:#183e70;color:white}.send-button{border-radius:20px;padding:0 18px}.new-chat-button{margin-top:8px}
-#human-panel{padding:0}#salesforce-chat-container{flex:1;min-height:0;width:100%;overflow:hidden}
+#human-panel{padding:0}
+/* Keep the Inline Mode target measurable during Salesforce SDK initialization.
+   Unlike display:none, this preserves its layout size while parked offscreen. */
+#human-panel.sf-parked{
+  position:fixed!important;
+  left:-10000px;
+  top:0;
+  width:520px;
+  height:650px;
+  opacity:0;
+  pointer-events:none;
+  z-index:-1;
+}
+#salesforce-chat-container{flex:1;min-height:0;width:100%;overflow:hidden}
 #human-status{padding:10px 14px;font-size:12px;background:#edf8f1}
 #after-human{padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;flex:1;text-align:center}
 #after-human button{background:#183e70;color:white;width:100%}
@@ -42,7 +55,7 @@ footer{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}input{flex:1;
     <button id="send-button" class="send-button" onclick="sendMessage()" disabled>Send</button>
   </footer>
   </section>
-  <section id="human-panel" hidden>
+  <section id="human-panel" class="sf-parked">
     <div id="human-status">Connecting you to our support team...</div>
     <div id="salesforce-chat-container"></div>
     <div id="after-human" hidden>
@@ -93,10 +106,16 @@ const salesforceContainer = document.getElementById("salesforce-chat-container")
 const afterHuman = document.getElementById("after-human");
 const handoverRetry = document.getElementById("handover-retry");
 const subtitle = document.getElementById("header-subtitle");
-function showAI() { aiPanel.hidden = false; humanPanel.hidden = true;
-    subtitle.textContent = "● AI Assistant — Sandbox Demo"; }
-function showHuman() { aiPanel.hidden = true; humanPanel.hidden = false;
-    subtitle.textContent = "● Human Support — Salesforce Sandbox"; }
+function showAI() {
+    aiPanel.hidden = false;
+    humanPanel.classList.add("sf-parked");
+    subtitle.textContent = "● AI Assistant — Sandbox Demo";
+}
+function showHuman() {
+    aiPanel.hidden = true;
+    humanPanel.classList.remove("sf-parked");
+    subtitle.textContent = "● Human Support — Salesforce Sandbox";
+}
 
 
 function addMessage(content, type = "bot") {
@@ -469,7 +488,7 @@ async function retryHumanLaunch() {
 // ============================================================
 window.addEventListener("onEmbeddedMessagingReady", () => {
     salesforceReady = true;
-    console.info("[AML] Salesforce Messaging ready");
+    console.info("[AML] Salesforce Messaging ready", "Inline target height:", salesforceContainer.getBoundingClientRect().height);
     updateButtons();
     if (waitingForSalesforce && escalationApproved && !handoverCompleted && !busy) {
         // This is the supported readiness event for pre-chat and launchChat.
@@ -480,6 +499,9 @@ window.addEventListener("onEmbeddedMessagingReady", () => {
 function initEmbeddedMessaging() {
     try {
         embeddedservice_bootstrap.settings.language = "en_US";
+        console.info("[AML] Inline target dimensions before SDK init:",
+            salesforceContainer.getBoundingClientRect().width,
+            salesforceContainer.getBoundingClientRect().height);
         embeddedservice_bootstrap.settings.displayMode = "inline";
         embeddedservice_bootstrap.settings.targetElement = salesforceContainer;
         embeddedservice_bootstrap.settings.disableInlineAutoLaunch = true;
