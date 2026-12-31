@@ -161,7 +161,7 @@ async function checkPythonConnection() {
         const response = await fetch(API_BASE + "/demo-health", {targetAddressSpace: "loopback"});
         if (!response.ok) throw new Error("Backend unavailable");
         const data = await response.json();
-        pythonReady = data.connected === true && data.version === "1.9.0";
+        pythonReady = data.connected === true;
         connectionStatus.textContent = pythonReady
             ? "● Support is available"
             : "We’re having trouble connecting right now";
